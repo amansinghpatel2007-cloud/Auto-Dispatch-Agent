@@ -6,8 +6,8 @@ from supabase import create_client
 
 SUPABASE_URL = os.environ["SUPABASE_URL"]
 SUPABASE_KEY = os.environ["SUPABASE_KEY"]
-WHATSAPP_TOKEN = os.environ["WHATSAPP_TOKEN"]
-PHONE_NUMBER_ID = os.environ["PHONE_NUMBER_ID"]
+WAWP_INSTANCE_ID = os.environ["WAWP_INSTANCE_ID"]
+WAWP_ACCESS_TOKEN = os.environ["WAWP_ACCESS_TOKEN"]
 
 supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
 
@@ -18,45 +18,38 @@ settings = supabase.table("cafe_settings").select("*").eq("id", 1).single().exec
 cafe_name = settings["cafe_name"]
 timings = settings["timings_display"]
 
-def send_whatsapp_template(to_phone, template_name, body_params):
-    url = f"https://facebook.com{PHONE_NUMBER_ID}/messages"
-    headers = {
-        "Authorization": f"Bearer {WHATSAPP_TOKEN}",
-        "Content-Type": "application/json"
-    }
+def send_whatsapp_message(to_phone, message_body):
+    url = "https://wawp.net"
     payload = {
-        "messaging_product": "whatsapp",
-        "to": to_phone,
-        "type": "template",
-        "template": {
-            "name": template_name,
-            "language": {"code": "en"},
-            "components": [{
-                "type": "body",
-                "parameters": [{"type": "text", "text": str(p)} for p in body_params]
-            }]
-        }
+        "instance_id": WAWP_INSTANCE_ID,
+        "access_token": WAWP_ACCESS_TOKEN,
+        "chatId": f"{to_phone}@c.us",
+        "message": message_body
     }
-    res = requests.post(url, json=payload, headers=headers)
-    print(f"Sent {template_name} to {to_phone}: {res.status_code} - {res.text}")
+    res = requests.post(url, json=payload)
+    print(f"Sent to {to_phone}: {res.status_code} - {res.text}")
 
 customers = supabase.table("customers").select("name, phone, dob").eq("opted_in", True).execute().data
 
+# 1. Check Birthdays today
 for cust in customers:
     dob = datetime.strptime(cust["dob"], "%Y-%m-%d").date()
     if dob.month == today.month and dob.day == today.day:
-        send_whatsapp_template(
-            to_phone=cust["phone"],
-            template_name="birthday_offer",
-            body_params=[cust["name"], "20% OFF", cafe_name, timings]
+        msg = (
+            f"🎂 Happy Birthday {cust['name']}! "
+            f"Celebrate with 20% OFF at {cafe_name} today. "
+            f"Visit us between {timings} to claim your treat!"
         )
+        send_whatsapp_message(cust["phone"], msg)
 
+# 2. Check Festivals today
 festivals = supabase.table("festivals").select("*").eq("festival_date", today_str).execute().data
 
 for fest in festivals:
     for cust in customers:
-        send_whatsapp_template(
-            to_phone=cust["phone"],
-            template_name="festival_offer",
-            body_params=[fest["festival_name"], cust["name"], fest["discount_offer"], cafe_name, timings]
+        msg = (
+            f"🎉 Happy {fest['festival_name']}, {cust['name']}! "
+            f"Enjoy {fest['discount_offer']} at {cafe_name} today. "
+            f"We are open {timings}—see you soon!"
         )
+        send_whatsapp_message(cust["phone"], msg)
