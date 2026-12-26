@@ -19,7 +19,7 @@ cafe_name = settings["cafe_name"]
 timings = settings["timings_display"]
 
 def send_whatsapp_message(to_phone, message_body):
-    url = "https://wawp.net"
+    url = "https://api.wawp.net/v2/send/text"
     payload = {
         "instance_id": WAWP_INSTANCE_ID,
         "access_token": WAWP_ACCESS_TOKEN,
