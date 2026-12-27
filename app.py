@@ -7,7 +7,6 @@ from supabase import create_client
 st.set_page_config(page_title="Cafe Welcome Offer", page_icon="☕", layout="centered")
 supabase = create_client(st.secrets["SUPABASE_URL"], st.secrets["SUPABASE_KEY"])
 
-# Fetch cafe settings & timings
 settings = supabase.table("cafe_settings").select("*").eq("id", 1).single().execute().data
 now_ist = datetime.now(ZoneInfo("Asia/Kolkata")).time()
 open_t = datetime.strptime(settings["open_time"], "%H:%M:%S").time()
@@ -23,10 +22,25 @@ st.divider()
 st.subheader("Unlock 10%–20% OFF Today!")
 st.write("Enter your details below to claim your instant discount, plus special treats on your birthday and festivals!")
 
+MONTHS = {
+    "January": 1, "February": 2, "March": 3, "April": 4,
+    "May": 5, "June": 6, "July": 7, "August": 8,
+    "September": 9, "October": 10, "November": 11, "December": 12
+}
+
 with st.form("customer_form"):
     name = st.text_input("Your Name", placeholder="e.g., Rohan Verma")
     phone = st.text_input("WhatsApp Number (10 digits)", placeholder="e.g., 9876543210")
-    dob = st.date_input("Date of Birth", min_value=date(1950, 1, 1), max_value=date.today())
+
+    st.write("**Date of Birth**")
+    col1, col2, col3 = st.columns([1, 1.4, 1.2])
+    with col1:
+        dob_day = st.selectbox("Day", list(range(1, 32)), index=0)
+    with col2:
+        dob_month_name = st.selectbox("Month", list(MONTHS.keys()), index=0)
+    with col3:
+        dob_year = st.selectbox("Year", list(range(date.today().year, 1949, -1)), index=26)  # Defaults to 2000
+
     opted_in = st.checkbox("Send me birthday & festival offers on WhatsApp", value=True)
     submitted = st.form_submit_button("Unlock My Discount 🎉")
 
@@ -35,8 +49,16 @@ if submitted:
     if len(digits) == 10:
         digits = "91" + digits
 
+    # Validate real calendar dates (e.g., prevent Feb 30)
+    try:
+        dob = date(dob_year, MONTHS[dob_month_name], dob_day)
+    except ValueError:
+        dob = None
+
     if not name.strip() or len(digits) != 12:
         st.error("Please enter your name and a valid 10-digit WhatsApp number.")
+    elif dob is None or dob > date.today():
+        st.error("Please select a valid Date of Birth.")
     else:
         existing = supabase.table("customers").select("*").eq("phone", digits).execute()
         
