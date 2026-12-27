@@ -1,11 +1,15 @@
 import streamlit as st
 import random
+import urllib.parse
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 from supabase import create_client
 
 st.set_page_config(page_title="Cafe Welcome Offer", page_icon="☕", layout="centered")
 supabase = create_client(st.secrets["SUPABASE_URL"], st.secrets["SUPABASE_KEY"])
+
+# Your cafe's linked WhatsApp number (with 91 country code, no +)
+CAFE_WHATSAPP_NUMBER = "919589542674"
 
 settings = supabase.table("cafe_settings").select("*").eq("id", 1).single().execute().data
 now_ist = datetime.now(ZoneInfo("Asia/Kolkata")).time()
@@ -39,7 +43,7 @@ with st.form("customer_form"):
     with col2:
         dob_month_name = st.selectbox("Month", list(MONTHS.keys()), index=0)
     with col3:
-        dob_year = st.selectbox("Year", list(range(date.today().year, 1949, -1)), index=26)  # Defaults to 2000
+        dob_year = st.selectbox("Year", list(range(date.today().year, 1949, -1)), index=26)
 
     opted_in = st.checkbox("Send me birthday & festival offers on WhatsApp", value=True)
     submitted = st.form_submit_button("Unlock My Discount 🎉")
@@ -49,7 +53,6 @@ if submitted:
     if len(digits) == 10:
         digits = "91" + digits
 
-    # Validate real calendar dates (e.g., prevent Feb 30)
     try:
         dob = date(dob_year, MONTHS[dob_month_name], dob_day)
     except ValueError:
@@ -63,7 +66,10 @@ if submitted:
         existing = supabase.table("customers").select("*").eq("phone", digits).execute()
         
         if existing.data:
+            saved_coupon = existing.data[0].get("welcome_coupon", "VIP")
             st.info(f"Welcome back, {existing.data[0]['name']}! You are already registered for Birthday & Festival treats.")
+            wa_text = urllib.parse.quote(f"Hi {settings['cafe_name']}! Checking my VIP birthday & festival rewards ☕")
+            st.link_button("📲 Tap to Open Cafe Chat on WhatsApp", f"https://wa.me{CAFE_WHATSAPP_NUMBER}?text={wa_text}")
         else:
             discount = random.choice([10, 15, 20])
             coupon_code = f"CAFE{discount}-{random.randint(100, 999)}"
@@ -80,9 +86,10 @@ if submitted:
             st.code(coupon_code, language=None)
             st.caption(f"Show this code at the counter during cafe hours ({settings['timings_display']}).")
 
-import urllib.parse
-
-# Inside your `if submitted:` success block in app.py:
-cafe_whatsapp = "919589542674"  # Replace with your cafe's linked WhatsApp number
-wa_text = urllib.parse.quote(f"Hi {settings['cafe_name']}! Activating my coupon {coupon_code} & VIP birthday treats ☕")
-st.link_button("📲 Tap Here to Activate VIP WhatsApp Alerts", f"https://wa.me{cafe_whatsapp}?text={wa_text}")
+            wa_text = urllib.parse.quote(
+                f"Hi {settings['cafe_name']}! Activating my coupon {coupon_code} & VIP birthday treats ☕"
+            )
+            st.link_button(
+                "📲 Tap Here to Activate VIP WhatsApp Alerts",
+                f"https://wa.me{CAFE_WHATSAPP_NUMBER}?text={wa_text}"
+            )
