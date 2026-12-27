@@ -79,3 +79,10 @@ if submitted:
             st.success(f"🎉 Woohoo {name.strip()}! You unlocked **{discount}% OFF**!")
             st.code(coupon_code, language=None)
             st.caption(f"Show this code at the counter during cafe hours ({settings['timings_display']}).")
+
+import urllib.parse
+
+# Inside your `if submitted:` success block in app.py:
+cafe_whatsapp = "919589542674"  # Replace with your cafe's linked WhatsApp number
+wa_text = urllib.parse.quote(f"Hi {settings['cafe_name']}! Activating my coupon {coupon_code} & VIP birthday treats ☕")
+st.link_button("📲 Tap Here to Activate VIP WhatsApp Alerts", f"https://wa.me{cafe_whatsapp}?text={wa_text}")
